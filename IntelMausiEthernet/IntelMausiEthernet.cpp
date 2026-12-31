@@ -440,7 +440,7 @@ void IntelMausi::systemWillShutdown(IOOptionBits specifier)
         /* Force Wake-on-LAN (Magic Packet) to remain active on shutdown */
         if (specifier & kIOMessageSystemWillPowerOff) {
             wolActive = true;
-            wufc |= E1000_WUFC_MAG;
+            adapterData.wol |= E1000_WUFC_MAG;
         }
 
         disable(netif);
