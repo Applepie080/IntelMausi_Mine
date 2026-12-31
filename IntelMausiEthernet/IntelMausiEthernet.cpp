@@ -465,7 +465,6 @@ void IntelMausi::systemWillShutdown(IOOptionBits specifier)
     /* Must call super on shutdown or system will stall. */
     super::systemWillShutdown(specifier);
 }
-/* IONetworkController methods. */
 
 IOReturn IntelMausi::enable(IOKernelDebugger *debugger)
 {
