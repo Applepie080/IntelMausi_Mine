@@ -437,15 +437,27 @@ void IntelMausi::systemWillShutdown(IOOptionBits specifier)
     DebugLog("[IntelMausi]: systemWillShutdown() ===>\n");
 
     if ((kIOMessageSystemWillPowerOff | kIOMessageSystemWillRestart) & specifier) {
+        /* Force Wake-on-LAN (Magic Packet) to remain active on shutdown */
+        if (specifier & kIOMessageSystemWillPowerOff) {
+            wolActive = true;
+            wufc |= E1000_WUFC_MAG;
+        }
+
         disable(netif);
 
         /* Restore the original MAC address. */
         adapterData.hw.mac.ops.rar_set(&adapterData.hw, adapterData.hw.mac.perm_addr, 0);
 
-        /*
-         * Let the firmware know that the network interface is now closed
-         */
-        e1000e_release_hw_control(&adapterData);
+        if (specifier & kIOMessageSystemWillPowerOff) {
+            /* Enable PME on PCI power management register before S5 power off */
+            UInt16 val16 = pciDevice->extendedConfigRead16(pciPMCtrlOffset);
+            val16 &= ~(kPCIPMCSPowerStateMask | kPCIPMCSPMEStatus | kPCIPMCSPMEEnable);
+            val16 |= (kPCIPMCSPMEStatus | kPCIPMCSPMEEnable | kPCIPMCSPowerStateD3);
+            pciDevice->extendedConfigWrite16(pciPMCtrlOffset, val16);
+        } else {
+            /* Release hardware control only on restart */
+            e1000e_release_hw_control(&adapterData);
+        }
     }
 
     DebugLog("[IntelMausi]: systemWillShutdown() <===\n");
@@ -453,7 +465,6 @@ void IntelMausi::systemWillShutdown(IOOptionBits specifier)
     /* Must call super on shutdown or system will stall. */
     super::systemWillShutdown(specifier);
 }
-
 /* IONetworkController methods. */
 
 IOReturn IntelMausi::enable(IOKernelDebugger *debugger)
